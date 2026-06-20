@@ -33,8 +33,8 @@ def build_warranty_card_response(rows, conn):
     now = datetime.now()
     for r in rows:
         is_overdue = False
-        due_at = r[17]
-        if due_at and r[13] not in ["已完成", "已关闭"]:
+        due_at = r[14]
+        if due_at and r[8] not in ["已完成", "已关闭"]:
             is_overdue = now > due_at
         
         product = conn.execute(
@@ -42,12 +42,12 @@ def build_warranty_card_response(rows, conn):
         ).fetchone() if r[2] else None
         
         issue = conn.execute(
-            "SELECT issue_name FROM issue_types WHERE id = ?", [r[12]]
-        ).fetchone() if r[12] else None
+            "SELECT issue_name FROM issue_types WHERE id = ?", [r[9]]
+        ).fetchone() if r[9] else None
         
         provider = conn.execute(
-            "SELECT provider_name FROM service_providers WHERE id = ?", [r[14]]
-        ).fetchone() if r[14] else None
+            "SELECT provider_name FROM service_providers WHERE id = ?", [r[11]]
+        ).fetchone() if r[11] else None
         
         results.append({
             "id": r[0],
@@ -61,18 +61,18 @@ def build_warranty_card_response(rows, conn):
             "purchase_date": r[6],
             "warranty_expiry": r[7],
             "status": r[8],
-            "issue_type_id": r[12],
+            "issue_type_id": r[9],
             "issue_type_name": issue[0] if issue else None,
-            "issue_description": r[13],
-            "service_provider_id": r[14],
+            "issue_description": r[10],
+            "service_provider_id": r[11],
             "service_provider_name": provider[0] if provider else None,
-            "assigned_by": r[15],
-            "assigned_at": r[16],
-            "due_at": r[17],
+            "assigned_by": r[12],
+            "assigned_at": r[13],
+            "due_at": r[14],
             "is_overdue": is_overdue,
-            "created_by": r[18],
-            "created_at": r[19],
-            "updated_at": r[20]
+            "created_by": r[15],
+            "created_at": r[16],
+            "updated_at": r[17]
         })
     return results
 
@@ -267,9 +267,9 @@ def assign_service_provider(
             raise HTTPException(status_code=400, detail="服务网点不存在或未启用")
         
         handling_hours = 24
-        if existing[12]:
+        if existing[9]:
             issue_type = conn.execute(
-                "SELECT handling_hours FROM issue_types WHERE id = ?", [existing[12]]
+                "SELECT handling_hours FROM issue_types WHERE id = ?", [existing[9]]
             ).fetchone()
             if issue_type:
                 handling_hours = issue_type[0]
@@ -304,7 +304,7 @@ def add_user_feedback(
     current_user: dict = Depends(require_role("admin", "customer_service"))
 ):
     with get_db() as conn:
-        existing = conn.execute("SELECT id FROM warranty_cards WHERE id = ?", [card_id]).fetchone()
+        existing = conn.execute("SELECT id, status FROM warranty_cards WHERE id = ?", [card_id]).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="保修卡不存在")
         
@@ -312,7 +312,7 @@ def add_user_feedback(
         if not content:
             raise HTTPException(status_code=400, detail="反馈内容不能为空")
         
-        if existing[8] == "待登记":
+        if existing[1] == "待登记":
             conn.execute("UPDATE warranty_cards SET status = '待分派', updated_at = CURRENT_TIMESTAMP WHERE id = ?", [card_id])
         
         add_follow_up(conn, card_id, "登记用户反馈", content,
@@ -424,7 +424,7 @@ def list_follow_ups(
         
         return [
             {"id": r[0], "warranty_card_id": r[1], "action_type": r[2], "content": r[3],
-             "operator_id": r[4], "operator_name": r[8], "operator_role": r[5], "created_at": r[6]}
+             "operator_id": r[4], "operator_name": r[7], "operator_role": r[5], "created_at": r[6]}
             for r in rows
         ]
 
@@ -451,8 +451,8 @@ def get_service_result(
             "id": row[0], "warranty_card_id": row[1],
             "detection_result": row[2], "handling_action": row[3],
             "parts_consumed": row[4], "completion_note": row[5],
-            "service_provider_id": row[6], "service_provider_name": row[10],
+            "service_provider_id": row[6], "service_provider_name": row[12],
             "operator_id": row[7], "completed_at": row[8],
             "user_confirmed": row[9] if row[9] else False,
-            "user_confirm_at": None, "created_at": row[11]
+            "user_confirm_at": row[10], "created_at": row[11]
         }

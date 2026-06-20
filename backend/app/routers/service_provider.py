@@ -79,10 +79,10 @@ def submit_service_result(
         provider_id = None
         if current_user["role"] == "service_provider":
             provider_id = get_provider_id(conn, current_user)
-            if not provider_id or card[14] != provider_id:
+            if not provider_id or card[11] != provider_id:
                 raise HTTPException(status_code=403, detail="无权处理此保修卡")
         else:
-            provider_id = card[14]
+            provider_id = card[11]
         
         now = datetime.now()
         
